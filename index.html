@@ -1,0 +1,186 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>城影猜猜 · 城市剪影挑战</title>
+  <link rel="stylesheet" href="css/style.css" />
+</head>
+<body>
+  <!-- 地图（点击选城市用） -->
+  <div id="map" aria-label="中国地图">
+    <div id="mapContainer"></div>
+  </div>
+  <!-- 地图揭晓/标记覆盖层 -->
+  <div id="mapOverlay" class="map-overlay" aria-hidden="true"></div>
+
+  <!-- 主题切换按钮（右上角） -->
+  <button id="themeToggle" class="theme-toggle" type="button" aria-label="切换白天/黑夜模式" title="切换白天/黑夜模式">
+    <svg class="theme-icon icon-sun" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="4"/><line x1="12" y1="2" x2="12" y2="4"/><line x1="12" y1="20" x2="12" y2="22"/><line x1="4.93" y1="4.93" x2="6.34" y2="6.34"/><line x1="17.66" y1="17.66" x2="19.07" y2="19.07"/><line x1="2" y1="12" x2="4" y2="12"/><line x1="20" y1="12" x2="22" y2="12"/><line x1="4.93" y1="19.07" x2="6.34" y2="17.66"/><line x1="17.66" y1="6.34" x2="19.07" y2="4.93"/></svg>
+    <svg class="theme-icon icon-moon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/></svg>
+  </button>
+
+  <!-- 顶部 HUD -->
+  <header class="hud" id="hud">
+    <div class="hud-brand">
+      <span class="seal">城影</span>
+      <div class="hud-title"><h1>城影猜猜</h1></div>
+    </div>
+    <div class="hud-stats">
+      <div class="stat"><span class="stat-label">时间</span><span class="stat-value"><b id="timeLeft">60</b>s</span></div>
+      <div class="stat"><span class="stat-label">得分</span><span class="stat-value"><b id="scoreNow">0</b></span></div>
+      <div class="stat"><span class="stat-label">连击</span><span class="stat-value"><b id="comboNow">0</b>x</span></div>
+    </div>
+  </header>
+
+  <!-- 游戏主体 -->
+  <main class="game-layout">
+    <!-- 剪影区 -->
+    <section class="silhouette-panel">
+      <div class="panel-title">这是哪座城市？</div>
+      <canvas id="silhouetteCanvas"></canvas>
+      <div class="hint-box" id="hintBox" hidden></div>
+      <div class="choice-panel" id="choicePanel" hidden>
+        <div class="tag-hint" id="tagHint"></div>
+        <div class="choice-grid" id="choiceGrid"></div>
+      </div>
+      <button class="btn btn-ghost skip-btn" id="skipBtn" type="button">跳过</button>
+    </section>
+
+    <!-- 填空区 -->
+    <section class="input-panel">
+      <input id="cityInput" type="text" placeholder="输入城市名（如「杭州」）" autocomplete="off" />
+      <button class="btn btn-primary" id="confirmBtn" type="button">确定</button>
+      <p class="input-tip">也可以直接在地图上点击城市位置</p>
+    </section>
+  </main>
+
+  <!-- 开始界面 -->
+  <section class="start-overlay" id="startOverlay">
+    <div class="start-card">
+      <div class="start-brand">
+        <span class="seal seal-lg">城影</span>
+        <h1>城影猜猜</h1>
+        <p>城市剪影挑战</p>
+        <span class="start-divider"></span>
+      </div>
+
+      <div class="start-section">
+        <h2>玩法介绍</h2>
+        <div class="demo-stage">
+          <canvas id="demoCanvas"></canvas>
+          <div class="demo-dot" id="demoDot"></div>
+          <div class="demo-phase" id="demoPhase">看剪影 · 猜城市</div>
+          <div class="demo-feedback" id="demoFeedback"></div>
+        </div>
+        <p>看城市行政区划剪影，猜这是哪座城市。可以<b>输入城市名</b>，也可以<b>直接在地图上点击</b>该城市的位置，答对自动跳下一题。</p>
+      </div>
+
+      <div class="start-section">
+        <h2>积分规则</h2>
+        <ul>
+          <li>限时 <b>60 秒</b>，答对一题得 <b>10 分</b></li>
+          <li>连续答对触发<b>连击</b>，每连击一次额外 +2 分</li>
+          <li>答错不扣分，可继续作答；时间到结算</li>
+        </ul>
+      </div>
+
+      <div class="start-section">
+        <h2>界面介绍</h2>
+        <div class="ui-guide">
+          <div class="guide-item"><span class="guide-tag">顶部</span><p>倒计时 · 得分 · 连击</p></div>
+          <div class="guide-item"><span class="guide-tag">剪影</span><p>看城市轮廓猜城市</p></div>
+          <div class="guide-item"><span class="guide-tag">地图</span><p>点击选城市位置</p></div>
+          <div class="guide-item"><span class="guide-tag">输入</span><p>输入城市名作答</p></div>
+        </div>
+      </div>
+
+      <div class="start-section">
+        <h2>选择难度</h2>
+        <div class="diff-options">
+          <button class="diff-btn active" type="button" data-mode="beginner">
+            <b>入门</b><span>四选一</span><em>新手</em>
+            <div class="diff-detail">看城市剪影和特色提示（美食·景点），从四个候选城市中点选正确答案。四选一猜中率高，零门槛上手，适合第一次玩的新手快速熟悉玩法。</div>
+          </button>
+          <button class="diff-btn" type="button" data-mode="easy">
+            <b>字提示</b><span>城市名一个字</span><em>简单</em>
+            <div class="diff-detail">仅给出城市名称中的一个字作为线索，需结合剪影轮廓辨认城市，然后输入城市名或在地图上点选位置。难度适中，考验基础地理常识。</div>
+          </button>
+          <button class="diff-btn" type="button" data-mode="normal">
+            <b>省提示</b><span>提示所在省份</span><em>中等</em>
+            <div class="diff-detail">给出城市所在省份作为线索，结合剪影轮廓和省份信息缩小范围，再输入城市名或点选位置。适合有一定地理基础、想挑战自己的玩家。</div>
+          </button>
+          <button class="diff-btn" type="button" data-mode="hard">
+            <b>盲猜</b><span>无任何提示</span><em>困难</em>
+            <div class="diff-detail">不提供任何提示，只能凭借城市行政区划轮廓来辨认。难度最高，需要对中国地理了如指掌，适合硬核玩家挑战极限。</div>
+          </button>
+        </div>
+      </div>
+
+      <button class="btn btn-primary btn-block start-btn" id="startBtn" type="button">开始挑战</button>
+    </div>
+  </section>
+
+  <!-- 结算界面 -->
+  <section class="final-overlay" id="finalOverlay">
+    <div class="final-card">
+      <div class="final-score">
+        <span class="final-score-num" id="finalScore">0</span>
+        <span class="final-score-total">分</span>
+      </div>
+      <h2 class="final-label" id="finalLabel">时间到</h2>
+      <p class="final-sub">答对 <b id="finalCorrect">0</b> 题，最高连击 <b id="finalCombo">0</b>x</p>
+      <p class="final-best">本机最高分：<b id="bestScore">0</b></p>
+      <div class="final-review" id="finalReview" hidden>
+        <h3 class="review-title">复盘 · 全部题目</h3>
+        <div class="review-hint"><span class="review-hint-dot"></span>点击城市，在地图上查看答案位置</div>
+        <ul class="review-list" id="finalWrongList"></ul>
+      </div>
+      <div class="final-actions">
+        <button class="btn btn-primary" id="replayBtn" type="button">再来一局</button>
+        <button class="btn btn-ghost" id="closeBtn" type="button">返回首页</button>
+      </div>
+    </div>
+  </section>
+
+  <!-- 正确提示 -->
+  <div class="correct-toast" id="correctToast" hidden>正确！</div>
+
+  <!-- 复盘返回按钮 -->
+  <button class="review-return-btn" id="reviewReturnBtn" hidden>返回复盘</button>
+
+  <!-- 城市信息面板（复盘查看答案时） -->
+  <div class="answer-info-panel" id="answerInfoPanel" hidden>
+    <div class="answer-info-name" id="answerInfoName"></div>
+    <div class="answer-info-slogan" id="answerInfoSlogan"></div>
+  </div>
+
+  <!-- 新手引导 -->
+  <div class="guide-overlay" id="guideOverlay" hidden>
+    <div class="guide-bubble" id="guideBubble">
+      <div class="guide-step" id="guideStep">1 / 4</div>
+      <p class="guide-text" id="guideText"></p>
+      <div class="guide-actions">
+        <button class="btn btn-ghost" id="guideSkip" type="button">跳过</button>
+        <button class="btn btn-primary" id="guideNext" type="button">下一步</button>
+      </div>
+    </div>
+  </div>
+
+  <script src="js/config.js"></script>
+  <script>
+    // 百度地图引导脚本依赖 document.write，必须在文档解析期同步注入
+    (function () {
+      var ak = (window.APP_CONFIG && window.APP_CONFIG.baiduAK) || "";
+      if (ak) {
+        document.write('<script src="https://api.map.baidu.com/api?v=4.0&ak=' + encodeURIComponent(ak) + '"><\/script>');
+      }
+    })();
+  </script>
+  <script src="js/cities.js"></script>
+  <script src="js/cityTags.js"></script>
+  <script src="js/citySlogans.js"></script>
+  <script src="js/poly.js"></script>
+  <script src="js/game.js"></script>
+</body>
+</html>
